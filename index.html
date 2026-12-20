@@ -56,7 +56,7 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}
 .tab i{display:flex;gap:2px;height:6px}.tab i s{width:6px;height:6px;border-radius:50%;background:var(--hi)}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .High{background:var(--hi)}.Medium{background:var(--md)}.Low{background:var(--lo)}.Holiday{background:var(--mute)}
-.cols,.row{display:grid;grid-template-columns:30px 52px 66px minmax(0,1fr) 76px 76px;gap:8px;align-items:center;padding:9px 12px}
+.cols,.row{display:grid;grid-template-columns:30px 52px 66px minmax(0,1fr) 72px 72px 72px;gap:8px;align-items:center;padding:9px 12px}
 .cols{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
 .row{border-bottom:1px solid var(--line);border-left:3px solid transparent}
 .row.High{background:none;border-left-color:var(--hi)}.row.Medium{border-left-color:var(--md)}
@@ -79,9 +79,16 @@ aside h2{padding:14px 14px 0}
 .sub{padding:6px 14px 10px;font-size:12px;color:var(--mute)}
 .news{display:block;padding:9px 14px;border-top:1px solid var(--line);font-size:14px}
 .news small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.live{font:600 11px Figtree,sans-serif;padding:2px 8px;border-radius:999px;margin-left:8px;border:1px solid var(--line);color:var(--mute);vertical-align:2px}
+.live.on{color:var(--up);border-color:var(--up)}
+.live.on::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--up);margin-right:5px}
+.fl-up{animation:fu 1s}.fl-dn{animation:fd 1s}
+@keyframes fu{from{background:color-mix(in srgb,var(--up) 35%,transparent)}}
+@keyframes fd{from{background:color-mix(in srgb,var(--dn) 35%,transparent)}}
+.act{font-weight:700}.act.ab{color:var(--acc)}
 footer{color:var(--mute);font-size:12px;padding-bottom:36px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9;max-width:90vw}
-@media(max-width:600px){.cols,.row{grid-template-columns:24px 44px 54px minmax(0,1fr) 52px 52px;gap:5px;padding-left:8px;padding-right:8px;font-size:13px}}
+@media(max-width:600px){.cols,.row{grid-template-columns:22px 40px 48px minmax(0,1fr) 44px 44px 44px;gap:5px;padding-left:8px;padding-right:8px;font-size:13px}}
 @media(prefers-reduced-motion:no-preference){.now{transition:left .5s linear}}
 </style>
 </head>
@@ -117,12 +124,12 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
         <button class="chip" id="ics" title="Download the events shown as a calendar file">Add to calendar</button>
         <div class="grp" id="cur"></div>
       </div>
-      <div class="cols"><span></span><span>Time</span><span>Cur</span><span>Event</span><span class="v">Forecast</span><span class="v">Previous</span></div>
+      <div class="cols"><span></span><span>Time</span><span>Cur</span><span>Event</span><span class="v">Actual</span><span class="v">Forecast</span><span class="v">Previous</span></div>
       <div id="cal"></div>
     </section>
     <aside>
       <section class="card"><h2>Currency strength today</h2><div id="str"></div><div class="sub" id="strsub"></div></section>
-      <section class="card"><h2>Major pairs</h2><div id="rates"></div><div class="sub" id="ratesub"></div></section>
+      <section class="card"><h2>Major pairs<span class="live" id="livebadge">connecting</span></h2><div id="rates"></div><div class="sub" id="ratesub"></div></section>
       <section class="card"><h2>Headlines</h2><div id="news"></div></section>
     </aside>
   </div>
@@ -130,6 +137,7 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
 </div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -202,7 +210,7 @@ function drawCal(){
       <span class="t">${hol ? 'All day' : fmt({hour:'2-digit',minute:'2-digit',hour12:false}, d)}</span>
       <span class="c">${FLAG[e.currency]||''} ${esc(e.currency)}</span>
       <span class="ti"><span class="dot ${esc(e.impact)}"></span> ${esc(e.title)}</span>
-      <span class="v">${arrow}${esc(e.forecast)}</span><span class="v">${esc(e.previous)}</span></div>`;
+      ${actCell(e)}<span class="v">${arrow}${esc(e.forecast)}</span><span class="v">${esc(e.previous)}</span></div>`;
   }
   $('#cal').innerHTML = h;
 }
@@ -253,13 +261,81 @@ setInterval(tick, 1000); setInterval(() => { drawTL(); drawCal(); }, 60000);
 
 // ---------- sidebar
 const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m/60)} h ago` : `${Math.round(m/1440)} d ago`; };
-function drawRates(j){
-  $('#rates').innerHTML = j.rates.map(r => { const up = r.change >= 0; return `<div class="rt"><b>${r.pair.slice(0,3)}/${r.pair.slice(3)}</b><span>${r.price.toFixed(r.pair.includes('JPY') ? 3 : 5)} <span class="${up ? 'up' : 'dn'}">${up ? '+' : ''}${r.change.toFixed(2)}%</span></span></div>`; }).join('');
-  $('#ratesub').textContent = j.asOf ? `ECB daily reference rates, ${j.asOf}` : 'No rates yet';
-  const sc = {}; for (const r of j.rates) { (sc[r.pair.slice(0,3)] ??= []).push(r.change); (sc[r.pair.slice(3)] ??= []).push(-r.change); }
+let ECB = null, mode = 'off', pend = false; const shown = {}, LIVE = {};
+const PAIRS = ['EURUSD','GBPUSD','USDJPY','USDCHF','AUDUSD','USDCAD','NZDUSD','EURGBP','EURJPY','XAUUSD'];
+const BQ = 'https://biquote.io';
+const setBadge = m => { mode = m; const b = $('#livebadge'); b.className = 'live' + (m === 'off' ? '' : ' on'); b.textContent = {ws:'Live', poll:'Live, 5s', off:'Daily data'}[m]; renderRates(); };
+function renderRates(){
+  const live = mode !== 'off' && PAIRS.filter(p => LIVE[p]).length >= 5;
+  const items = live ? PAIRS.filter(p => LIVE[p]).map(p => ({pair:p, price:LIVE[p].mid, change:LIVE[p].dayDiffPercent || 0, closed:LIVE[p].marketState === 'closed'}))
+    : (ECB ? ECB.rates.map(r => ({pair:r.pair, price:r.price, change:r.change, closed:false})) : []);
+  $('#rates').innerHTML = items.map(r => {
+    const up = r.change >= 0, dp = r.pair.includes('JPY') ? 3 : r.pair === 'XAUUSD' ? 2 : 5, prev = shown[r.pair];
+    const fl = prev !== undefined && prev !== r.price ? ` fl-${r.price > prev ? 'up' : 'dn'}` : ''; shown[r.pair] = r.price;
+    return `<div class="rt${fl}"><b>${r.pair === 'XAUUSD' ? 'XAU/USD' : r.pair.slice(0,3) + '/' + r.pair.slice(3)}</b><span>${r.price.toFixed(dp)} ${r.closed ? '' : `<span class="${up ? 'up' : 'dn'}">${up ? '+' : ''}${r.change.toFixed(2)}%</span>`}</span></div>`;
+  }).join('') || '<div class="empty">No prices yet.</div>';
+  $('#ratesub').textContent = live ? (items.every(i => i.closed) ? 'Market closed. Showing the last prices.' : 'Streamed from biquote. Change is since the daily open.') : (ECB ? `ECB daily reference rates, ${ECB.asOf}` : '');
+  const src = items.filter(i => !i.closed && i.pair !== 'XAUUSD'), sc = {};
+  for (const r of (live && src.length ? src : (ECB ? ECB.rates : []))) { (sc[r.pair.slice(0,3)] ??= []).push(r.change); (sc[r.pair.slice(3)] ??= []).push(-r.change); }
   const arr = Object.entries(sc).map(([c,a]) => [c, a.reduce((x,y) => x + y, 0) / a.length]).sort((a,b) => b[1] - a[1]), mx = Math.max(...arr.map(a => Math.abs(a[1])), .01);
   $('#str').innerHTML = arr.map(([c,v]) => { const w = Math.abs(v) / mx * 50; return `<div class="st"><b>${c}</b><div class="trk"><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;background:var(${v >= 0 ? '--up' : '--dn'})"></i></div><span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}</span></div>`; }).join('');
-  $('#strsub').textContent = 'Average move against the other majors since the previous ECB fixing.';
+  $('#strsub').textContent = 'Average move against the other majors' + (live && src.length ? ' since the daily open.' : ' since the previous ECB fixing.');
+}
+const drawRates = j => { ECB = j; renderRates(); };
+const onTick = t => { if (!t || !PAIRS.includes(t.symbol)) return; LIVE[t.symbol] = t; if (!pend) { pend = true; setTimeout(() => { pend = false; renderRates(); }, 500); } };
+let pollT;
+async function startLive(){
+  const poll = async () => { try { const r = await fetch(`${BQ}/api/latest?` + PAIRS.map(p => 'symbols=' + p).join('&')); if (!r.ok) throw 0; const j = await r.json(); (Array.isArray(j) ? j : Object.values(j)).forEach(onTick); if (mode !== 'ws') setBadge('poll'); } catch { if (mode !== 'ws') setBadge('off'); } };
+  await poll();
+  try {
+    const c = new signalR.HubConnectionBuilder().withUrl(`${BQ}/hubs/tick`).withAutomaticReconnect().build();
+    c.on('ReceiveTick', onTick);
+    c.onreconnected(() => c.invoke('Subscribe', PAIRS));
+    c.onclose(() => { setBadge('poll'); pollT = setInterval(poll, 5000); });
+    await c.start(); await c.invoke('Subscribe', PAIRS); setBadge('ws');
+  } catch { pollT = setInterval(poll, 5000); }
+}
+
+// ---------- actual results: biquote calendar, matched onto the Forex Factory events
+const ACT = new Map();
+const STOP = ['the','of','and','change','index','rate','final','flash','prelim','preliminary','s','a','in','for'];
+const norm = s => String(s).toLowerCase().replace(/non-?farm (payrolls|employment change)/g,'nfp').replace(/consumer price index/g,'cpi').replace(/gross domestic product/g,'gdp').replace(/purchasing managers'? index/g,'pmi')
+  .replace(/\bm\/m\b|\bmom\b|\bmonthly\b/g,'mm').replace(/\by\/y\b|\byoy\b|\bannual\b|\byearly\b/g,'yy').replace(/\bq\/q\b|\bqoq\b|\bquarterly\b/g,'qq').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w => w && !STOP.includes(w));
+const per = t => ['mm','yy','qq'].find(x => t.has(x));
+function fmtAct(e, b){
+  const ref = e.forecast && b.forecast ? [e.forecast, b.forecast] : (e.previous && b.previous ? [e.previous, b.previous] : null);
+  let v = +b.actual, dec, suf;
+  if (ref && num(ref[0]) && +ref[1]) {
+    const p = Math.round(Math.log10(Math.abs(num(ref[0]) / +ref[1]))); if (isFinite(p)) v *= 10 ** p;
+    dec = (String(ref[0]).split('.')[1] || '').replace(/\D.*$/, '').length; suf = (String(ref[0]).match(/[^\d.\-\s]+$/) || [''])[0];
+  } else { dec = Math.min(b.digits ?? 1, 3); suf = b.unit === 'percent' ? '%' : ({thousands:'K',millions:'M',billions:'B',trillions:'T'}[b.multiplier] || ''); }
+  return (+v.toFixed(dec)).toLocaleString('en', {minimumFractionDigits:dec, maximumFractionDigits:dec, useGrouping:false}) + suf;
+}
+function matchAct(list){
+  let n = 0;
+  for (const b of list) {
+    const bt = +new Date(b.time), bs = new Set(norm(b.name)); let best = null, top = 0;
+    for (const e of S.events) {
+      if (e.currency !== b.currency || Math.abs(+new Date(e.time) - bt) > 6e5) continue;
+      const es = (e._t ??= new Set(norm(e.title)));
+      if (es.has('core') !== bs.has('core')) continue;
+      const p1 = per(es), p2 = per(bs); if (p1 && p2 && p1 !== p2) continue;
+      const i = [...es].filter(x => bs.has(x)).length, sc = i / ((es.size + bs.size - i) || 1);
+      if (sc > top) { top = sc; best = e; }
+    }
+    if (best && top >= .34) { ACT.set(keyOf(best), { txt: fmtAct(best, b), dir: b.forecast != null && b.actual !== b.forecast ? (b.actual > b.forecast ? '▲' : '▼') : '' }); n++; }
+  }
+  return n;
+}
+const actCell = e => { const a = ACT.get(keyOf(e)); return a ? `<span class="v act ab" title="Actual result. ${a.dir === '▲' ? 'Above' : a.dir === '▼' ? 'Below' : 'In line with'} forecast.">${a.dir} ${esc(a.txt)}</span>` : '<span class="v"></span>'; };
+async function loadActuals(full){
+  if (!S.events.length) return;
+  const t1 = Date.now() + 6e5, t0 = full ? Math.min(...S.events.map(e => +new Date(e.time))) - 36e5 : Date.now() - 4 * 36e5, step = 864e5, urls = [];
+  for (let a = t0; a < t1; a += step) urls.push(`${BQ}/api/calendar?countries=US,EU,GB,JP,AU,CA,CH,NZ,CN&from=${new Date(a).toISOString()}&to=${new Date(Math.min(a + step, t1)).toISOString()}&limit=500`);
+  try {
+    const res = await Promise.all(urls.map(u => fetch(u).then(r => r.ok ? r.json() : [])));
+    if (matchAct(res.flat().filter(b => b && b.actual != null))) drawCal();
+  } catch {}
 }
 const drawNews = j => $('#news').innerHTML = j.items.map(n => `<a class="news" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}<small>${esc(n.source)}, ${ago(n.time)}</small></a>`).join('') || '<div class="empty">No headlines yet.</div>';
 
@@ -267,13 +343,13 @@ function drawAll(){ drawCur(); drawTabs(); drawCal(); drawTL(); tick(); }
 async function load(){
   const j = f => fetch(`data/${f}.json?t=${Date.now()}`).then(r => { if (!r.ok) throw 0; return r.json(); });
   const [c, r, n] = await Promise.allSettled([j('calendar'), j('rates'), j('news')]);
-  if (c.status === 'fulfilled') { S.events = c.value.events; drawAll();
-    $('#foot').textContent = `Calendar updated ${c.value.updated ? ago(c.value.updated) : 'never'}. Events, impact, forecast and previous come from the Forex Factory weekly export. Rates are ECB daily references, not live quotes. Headlines: FXStreet and ForexLive. Not financial advice.`; }
+  if (c.status === 'fulfilled') { S.events = c.value.events; drawAll(); loadActuals(true);
+    $('#foot').textContent = `Calendar updated ${c.value.updated ? ago(c.value.updated) : 'never'}. Schedule, impact, forecast and previous: Forex Factory weekly export. Actual results (▲ above, ▼ below forecast) and live prices: biquote, matched automatically and updated every 30 seconds and in real time. If a live source is down the page falls back to the schedule and ECB daily rates. Headlines: FXStreet and ForexLive. Not financial advice.`; }
   else $('#cal').innerHTML = '<div class="empty">Could not load data/calendar.json.</div>';
   if (r.status === 'fulfilled') drawRates(r.value);
   if (n.status === 'fulfilled') drawNews(n.value);
 }
-drawTL(); tick(); load(); setInterval(load, 120000);
+drawTL(); tick(); load(); setInterval(load, 120000); startLive(); setInterval(() => loadActuals(false), 30000);
 </script>
 </body>
 </html>
