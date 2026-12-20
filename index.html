@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipdesk – Forex calendar, sessions and market pulse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f3f9;--s1:#fff;--s2:#e9edf8;--ink:#10172e;--mute:#5f6a88;--line:#dbe0ef;--acc:#2f5bff;--accfg:#fff;
+--hi:#e5384a;--md:#ee8a1f;--lo:#c9b02a;--up:#14935f;--dn:#e5384a;--sy:#1fa98a;--tk:#e8587a;--ld:#e0a516;--ny:#4a74ff;--glow:rgba(47,91,255,.12);color-scheme:light}
+[data-theme=dark]{--bg:#080d1c;--s1:#10172c;--s2:#18213d;--ink:#e9edf9;--mute:#8e9abb;--line:#252f50;--acc:#6f95ff;--accfg:#081030;
+--hi:#ff6676;--md:#ffa54d;--lo:#e8d45e;--up:#46d19a;--dn:#ff6676;--sy:#3fd1b0;--tk:#ff7d9b;--ld:#ffc94d;--ny:#7ea0ff;--glow:rgba(111,149,255,.16);color-scheme:dark}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
+background-image:radial-gradient(900px 380px at 12% -80px,var(--glow),transparent)}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button,select,input{font:inherit;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:16px 0 12px}
+.brand{font:800 26px/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;margin-right:auto}
+.brand b{color:var(--acc);font-weight:800}
+.clock{font-weight:600;color:var(--mute)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:14px}
+@media(max-width:900px){.hero,.layout{grid-template-columns:1fr!important}}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:14px}
+.cd{padding:18px 20px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(135deg,var(--s1),var(--s2))}
+.cd small{color:var(--mute)}
+.big{font:800 clamp(38px,6vw,58px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.03em}
+.evt{font-size:17px;font-weight:600}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.pill.on{color:var(--ink);border-color:currentColor;font-weight:600}
+.tl{padding:14px 16px 12px;position:relative}
+.tl h2,.card h2{font:700 15px "Bricolage Grotesque",sans-serif;margin:0 0 10px;letter-spacing:-.01em}
+.lanes{position:relative;padding-left:70px}
+.lane{position:relative;height:22px;margin-bottom:6px;background:var(--s2);border-radius:6px}
+.lane>em{position:absolute;left:-70px;top:2px;font-size:12px;font-style:normal;color:var(--mute)}
+.seg{position:absolute;top:0;bottom:0;border-radius:6px;opacity:.9}
+.tick{position:absolute;top:2px;bottom:2px;width:4px;margin-left:-2px;border-radius:2px}
+.now{position:absolute;top:-4px;bottom:16px;left:0;width:2px;background:var(--ink);z-index:3;border-radius:2px}
+.hrs{display:flex;justify-content:space-between;padding-left:70px;font-size:11px;color:var(--mute)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;margin:14px 0 30px;align-items:start}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
+.tools input[type=search]{flex:1;min-width:130px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{padding:3px 10px;font-size:13px;border-radius:999px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;padding:6px 10px}
+.tab[aria-pressed=true]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.tab i{display:flex;gap:2px;height:6px}.tab i s{width:6px;height:6px;border-radius:50%;background:var(--hi)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.High{background:var(--hi)}.Medium{background:var(--md)}.Low{background:var(--lo)}.Holiday{background:var(--mute)}
+.cols,.row{display:grid;grid-template-columns:30px 52px 66px minmax(0,1fr) 76px 76px;gap:8px;align-items:center;padding:9px 12px}
+.cols{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
+.row{border-bottom:1px solid var(--line);border-left:3px solid transparent}
+.row.High{background:none;border-left-color:var(--hi)}.row.Medium{border-left-color:var(--md)}
+.row.past{opacity:.45}
+.row.nx{background:var(--glow);box-shadow:inset 0 0 0 1px var(--acc)}
+.row .t{color:var(--mute)}.row .c{font-weight:600}.row .ti{font-weight:500}
+.v{text-align:right}.cols .v{text-align:right}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.bell{border:0;background:none;padding:2px;font-size:15px;opacity:.35;line-height:1}
+.bell[aria-pressed=true]{opacity:1}
+.dayh{padding:8px 12px;font:700 13px "Bricolage Grotesque",sans-serif;background:var(--s2)}
+.empty{padding:30px 16px;color:var(--mute)}
+aside .card{margin-bottom:14px;padding-bottom:4px}
+aside h2{padding:14px 14px 0}
+.st{display:grid;grid-template-columns:38px 1fr 52px;gap:8px;align-items:center;padding:4px 14px;font-size:13px}
+.trk{position:relative;height:10px;background:var(--s2);border-radius:5px}
+.trk::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mute);opacity:.5}
+.trk i{position:absolute;top:0;bottom:0;border-radius:5px}
+.rt{display:flex;justify-content:space-between;padding:7px 14px;border-top:1px solid var(--line);font-size:14px}
+.sub{padding:6px 14px 10px;font-size:12px;color:var(--mute)}
+.news{display:block;padding:9px 14px;border-top:1px solid var(--line);font-size:14px}
+.news small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+footer{color:var(--mute);font-size:12px;padding-bottom:36px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9;max-width:90vw}
+@media(max-width:600px){.cols,.row{grid-template-columns:24px 44px 54px minmax(0,1fr) 52px 52px;gap:5px;padding-left:8px;padding-right:8px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.now{transition:left .5s linear}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">pip<b>desk</b></div>
+    <span class="clock" id="clock"></span>
+    <select id="tz" aria-label="Time zone"></select>
+    <button id="theme" aria-label="Switch theme">Theme</button>
+  </div>
+
+  <section class="hero">
+    <div class="card cd">
+      <small id="cdl">Next high-impact release</small>
+      <div class="big" id="big">--:--:--</div>
+      <div class="evt" id="evt">Waiting for data</div>
+      <div class="pills" id="pills"></div>
+    </div>
+    <div class="card tl"><h2>Today across the sessions</h2>
+      <div class="lanes" id="lanes"></div>
+      <div class="hrs"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section class="card" aria-label="Economic calendar">
+      <div class="tabs" id="tabs"></div>
+      <div class="tools">
+        <input type="search" id="q" placeholder="Search events, e.g. CPI or Fed" aria-label="Search events">
+        <div class="grp" id="imp"></div>
+        <button class="chip" id="past" aria-pressed="false">Hide past</button>
+        <button class="chip" id="ics" title="Download the events shown as a calendar file">Add to calendar</button>
+        <div class="grp" id="cur"></div>
+      </div>
+      <div class="cols"><span></span><span>Time</span><span>Cur</span><span>Event</span><span class="v">Forecast</span><span class="v">Previous</span></div>
+      <div id="cal"></div>
+    </section>
+    <aside>
+      <section class="card"><h2>Currency strength today</h2><div id="str"></div><div class="sub" id="strsub"></div></section>
+      <section class="card"><h2>Major pairs</h2><div id="rates"></div><div class="sub" id="ratesub"></div></section>
+      <section class="card"><h2>Headlines</h2><div id="news"></div></section>
+    </aside>
+  </div>
+  <footer id="foot"></footer>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = { get(k,d){ try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
+const mod = (a,n) => ((a % n) + n) % n;
+const FLAG = {USD:'🇺🇸',EUR:'🇪🇺',GBP:'🇬🇧',JPY:'🇯🇵',AUD:'🇦🇺',CAD:'🇨🇦',CHF:'🇨🇭',NZD:'🇳🇿',CNY:'🇨🇳'};
+const ZONES = [['My local time','local'],['UTC','UTC'],['New York','America/New_York'],['London','Europe/London'],['Brussels','Europe/Brussels'],['Dubai','Asia/Dubai'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney']];
+const SESS = [['Sydney',22,31,'--sy'],['Tokyo',0,9,'--tk'],['London',8,17,'--ld'],['New York',13,22,'--ny']];
+const S = { events:[], cur:new Set(JSON.parse(store.get('cur','[]'))), imp:new Set(JSON.parse(store.get('imp','["High","Medium"]'))),
+  tz:store.get('tz','local'), day:null, q:'', hidePast:false, alerts:new Set(JSON.parse(store.get('alerts','[]'))), fired:new Set() };
+const zone = () => S.tz === 'local' ? undefined : S.tz;
+const fmt = (o,d) => new Intl.DateTimeFormat('en-GB', { timeZone:zone(), ...o }).format(d);
+const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone:zone() }).format(d);
+const mins = d => { const p = new Intl.DateTimeFormat('en-GB',{timeZone:zone(),hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d); return +p.find(x=>x.type==='hour').value*60 + +p.find(x=>x.type==='minute').value; };
+const keyOf = e => `${e.time}|${e.currency}|${e.title}`;
+const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 5000); };
+
+// ---------- theme + zone
+const setTheme = t => { document.documentElement.dataset.theme = t; store.set('theme', t); $('#theme').textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; };
+setTheme(store.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+$('#tz').innerHTML = ZONES.map(([n,v]) => `<option value="${v}">${n}</option>`).join('');
+$('#tz').value = S.tz;
+$('#tz').onchange = e => { S.tz = e.target.value; store.set('tz', S.tz); S.day = null; drawAll(); };
+
+// ---------- filters
+$('#imp').innerHTML = ['High','Medium','Low'].map(i => `<button class="chip" data-i="${i}" aria-pressed="${S.imp.has(i)}"><span class="dot ${i}"></span> ${i}</button>`).join('');
+$('#imp').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = b.dataset.i; S.imp.has(i) ? S.imp.delete(i) : S.imp.add(i); b.setAttribute('aria-pressed', S.imp.has(i)); store.set('imp', JSON.stringify([...S.imp])); drawAll(); };
+$('#cur').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c; S.cur.has(c) ? S.cur.delete(c) : S.cur.add(c); store.set('cur', JSON.stringify([...S.cur])); drawAll(); };
+$('#q').oninput = e => { S.q = e.target.value.trim().toLowerCase(); drawCal(); };
+$('#past').onclick = e => { S.hidePast = !S.hidePast; e.target.setAttribute('aria-pressed', S.hidePast); drawCal(); };
+$('#ics').onclick = () => {
+  const z = x => x.toISOString().replace(/[-:]/g,'').slice(0,15) + 'Z', L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pipdesk//EN'];
+  visible().forEach((e,i) => { const d = new Date(e.time); L.push('BEGIN:VEVENT',`UID:pd${i}-${+d}@pipdesk`,'DTSTAMP:'+z(new Date()),'DTSTART:'+z(d),'DTEND:'+z(new Date(+d+18e5)),
+    `SUMMARY:[${e.currency}] ${e.title.replace(/[,;]/g,' ')}`,`DESCRIPTION:${e.impact} impact. Forecast ${e.forecast||'-'}. Previous ${e.previous||'-'}.`,'END:VEVENT'); });
+  L.push('END:VCALENDAR');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n')], {type:'text/calendar'})); a.download = 'pipdesk-events.ics'; a.click();
+};
+function drawCur(){
+  const order = ['USD','EUR','GBP','JPY','AUD','CAD','CHF','NZD','CNY'];
+  const have = [...new Set(S.events.map(e => e.currency))].sort((a,b) => (order.indexOf(a)+1||99) - (order.indexOf(b)+1||99));
+  $('#cur').innerHTML = have.map(c => `<button class="chip" data-c="${c}" aria-pressed="${S.cur.has(c)}">${FLAG[c]||''} ${c}</button>`).join('');
+}
+
+// ---------- calendar
+const lvl = e => e.impact === 'Holiday' ? 'Low' : e.impact;
+const base = () => S.events.filter(e => S.imp.has(lvl(e)) && (!S.cur.size || S.cur.has(e.currency)));
+const visible = () => base().filter(e => (S.day === 'all' || dayKey(new Date(e.time)) === S.day) && (!S.q || (e.title + ' ' + e.currency).toLowerCase().includes(S.q)) && (!S.hidePast || new Date(e.time) > Date.now() || e.impact === 'Holiday'));
+const num = s => { const v = parseFloat(String(s).replace(/[^0-9.\-]/g,'')); return isNaN(v) ? null : v; };
+function drawTabs(){
+  const b = base(), days = [...new Set(S.events.map(e => dayKey(new Date(e.time))))].sort(), today = dayKey(new Date());
+  if (!S.day) S.day = days.includes(today) ? today : 'all';
+  $('#tabs').innerHTML = `<button class="tab" data-d="all" aria-pressed="${S.day==='all'}"><b>Week</b><i></i></button>` + days.map(k => {
+    const ev = S.events.filter(e => dayKey(new Date(e.time)) === k), hi = ev.filter(e => e.impact === 'High').length, d = new Date(ev[0].time);
+    return `<button class="tab" data-d="${k}" aria-pressed="${S.day===k}"><b>${fmt({weekday:'short',day:'numeric'}, d)}</b><i>${'<s></s>'.repeat(Math.min(hi,4))}</i></button>`;
+  }).join('');
+}
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.day = b.dataset.d; drawTabs(); drawCal(); };
+function drawCal(){
+  const list = visible(), now = Date.now(), nx = list.find(e => new Date(e.time) > now);
+  if (!list.length) { $('#cal').innerHTML = `<div class="empty">${S.events.length ? 'Nothing matches. Try another day, add impact levels or clear the search.' : 'No data yet. Open the Actions tab on GitHub and run “Update data” once.'}</div>`; return; }
+  let h = '', last = '';
+  for (const e of list) {
+    const d = new Date(e.time), k = dayKey(d), past = d < now, hol = e.impact === 'Holiday';
+    if (S.day === 'all' && k !== last) { last = k; h += `<div class="dayh">${fmt({weekday:'long',day:'numeric',month:'long'}, d)}${k === dayKey(new Date()) ? ' (today)' : ''}</div>`; }
+    const f = num(e.forecast), p = num(e.previous), arrow = f !== null && p !== null && f !== p ? (f > p ? '<span class="up">▲</span> ' : '<span class="dn">▼</span> ') : '';
+    const key = esc(keyOf(e));
+    h += `<div class="row ${esc(e.impact)}${past ? ' past' : ''}${e === nx ? ' nx' : ''}">
+      ${!past && !hol ? `<button class="bell" data-k="${key}" aria-pressed="${S.alerts.has(keyOf(e))}" aria-label="Remind me 5 minutes before">🔔</button>` : '<span></span>'}
+      <span class="t">${hol ? 'All day' : fmt({hour:'2-digit',minute:'2-digit',hour12:false}, d)}</span>
+      <span class="c">${FLAG[e.currency]||''} ${esc(e.currency)}</span>
+      <span class="ti"><span class="dot ${esc(e.impact)}"></span> ${esc(e.title)}</span>
+      <span class="v">${arrow}${esc(e.forecast)}</span><span class="v">${esc(e.previous)}</span></div>`;
+  }
+  $('#cal').innerHTML = h;
+}
+$('#cal').onclick = async e => {
+  const b = e.target.closest('.bell'); if (!b) return; const k = b.dataset.k;
+  if (S.alerts.has(k)) S.alerts.delete(k);
+  else { S.alerts.add(k); if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); toast('Reminder set. Keep this tab open and you will get a ping 5 minutes before.'); }
+  store.set('alerts', JSON.stringify([...S.alerts])); b.setAttribute('aria-pressed', S.alerts.has(k));
+};
+
+// ---------- session timeline
+function drawTL(){
+  const now = new Date(), off = mod(mins(now) - (now.getUTCHours()*60 + now.getUTCMinutes()), 1440), pc = m => (m / 1440 * 100).toFixed(2) + '%';
+  let h = SESS.map(([n,s,e,c]) => {
+    const st = mod(s*60 + off, 1440), len = (e - s) * 60, parts = st + len > 1440 ? [[st, 1440 - st], [0, st + len - 1440]] : [[st, len]];
+    return `<div class="lane"><em>${n}</em>${parts.map(([a,l]) => `<div class="seg" style="left:${pc(a)};width:${pc(l)};background:var(${c})"></div>`).join('')}</div>`;
+  }).join('');
+  const today = dayKey(now), ev = S.events.filter(e => dayKey(new Date(e.time)) === today && ['High','Medium'].includes(e.impact) && (!S.cur.size || S.cur.has(e.currency)));
+  h += `<div class="lane"><em>Releases</em>${ev.map(e => `<div class="tick ${e.impact}" style="left:${pc(mins(new Date(e.time)))}" title="${esc(fmt({hour:'2-digit',minute:'2-digit',hour12:false}, new Date(e.time)))} ${esc(e.currency)} ${esc(e.title)}"></div>`).join('')}</div>`;
+  $('#lanes').innerHTML = h + '<div class="now" id="now"></div>';
+  moveNow();
+}
+function moveNow(){ const n = $('#now'); if (n) n.style.left = `calc(70px + (100% - 70px) * ${mins(new Date()) / 1440})`; }
+
+// ---------- clock, countdown, alerts
+function tick(){
+  const now = new Date();
+  $('#clock').textContent = fmt({weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}, now);
+  const uh = now.getUTCHours() + now.getUTCMinutes() / 60;
+  $('#pills').innerHTML = SESS.map(([n,s,e,c]) => { const on = (uh >= s && uh < e) || (uh + 24 >= s && uh + 24 < e); return `<span class="pill${on ? ' on' : ''}" style="${on ? `color:var(${c})` : ''}">${n} ${on ? 'open' : 'closed'}</span>`; }).join('');
+  const n = S.events.find(e => e.impact === 'High' && new Date(e.time) > now && (!S.cur.size || S.cur.has(e.currency)));
+  if (!n) { $('#big').textContent = '--:--:--'; $('#evt').textContent = S.events.length ? 'No more high-impact releases in range' : 'Waiting for data'; }
+  else {
+    let s = Math.floor((new Date(n.time) - now) / 1000); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), p = x => String(x).padStart(2,'0');
+    $('#big').textContent = d ? `${d}d ${p(h)}h ${p(m)}m` : `${p(h)}:${p(m)}:${p(s % 60)}`;
+    $('#evt').textContent = `${FLAG[n.currency]||''} ${n.currency} ${n.title}`;
+  }
+  for (const e of S.events) {
+    const k = keyOf(e), dt = new Date(e.time) - now;
+    if (S.alerts.has(k) && !S.fired.has(k) && dt > 0 && dt <= 300000) {
+      S.fired.add(k); const msg = `${e.currency} ${e.title} in ${Math.ceil(dt / 60000)} min`; toast(msg);
+      if ('Notification' in window && Notification.permission === 'granted') new Notification('Pipdesk', { body: msg });
+    }
+  }
+  moveNow();
+}
+setInterval(tick, 1000); setInterval(() => { drawTL(); drawCal(); }, 60000);
+
+// ---------- sidebar
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m/60)} h ago` : `${Math.round(m/1440)} d ago`; };
+function drawRates(j){
+  $('#rates').innerHTML = j.rates.map(r => { const up = r.change >= 0; return `<div class="rt"><b>${r.pair.slice(0,3)}/${r.pair.slice(3)}</b><span>${r.price.toFixed(r.pair.includes('JPY') ? 3 : 5)} <span class="${up ? 'up' : 'dn'}">${up ? '+' : ''}${r.change.toFixed(2)}%</span></span></div>`; }).join('');
+  $('#ratesub').textContent = j.asOf ? `ECB daily reference rates, ${j.asOf}` : 'No rates yet';
+  const sc = {}; for (const r of j.rates) { (sc[r.pair.slice(0,3)] ??= []).push(r.change); (sc[r.pair.slice(3)] ??= []).push(-r.change); }
+  const arr = Object.entries(sc).map(([c,a]) => [c, a.reduce((x,y) => x + y, 0) / a.length]).sort((a,b) => b[1] - a[1]), mx = Math.max(...arr.map(a => Math.abs(a[1])), .01);
+  $('#str').innerHTML = arr.map(([c,v]) => { const w = Math.abs(v) / mx * 50; return `<div class="st"><b>${c}</b><div class="trk"><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;background:var(${v >= 0 ? '--up' : '--dn'})"></i></div><span class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}</span></div>`; }).join('');
+  $('#strsub').textContent = 'Average move against the other majors since the previous ECB fixing.';
+}
+const drawNews = j => $('#news').innerHTML = j.items.map(n => `<a class="news" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}<small>${esc(n.source)}, ${ago(n.time)}</small></a>`).join('') || '<div class="empty">No headlines yet.</div>';
+
+function drawAll(){ drawCur(); drawTabs(); drawCal(); drawTL(); tick(); }
+async function load(){
+  const j = f => fetch(`data/${f}.json?t=${Date.now()}`).then(r => { if (!r.ok) throw 0; return r.json(); });
+  const [c, r, n] = await Promise.allSettled([j('calendar'), j('rates'), j('news')]);
+  if (c.status === 'fulfilled') { S.events = c.value.events; drawAll();
+    $('#foot').textContent = `Calendar updated ${c.value.updated ? ago(c.value.updated) : 'never'}. Events, impact, forecast and previous come from the Forex Factory weekly export. Rates are ECB daily references, not live quotes. Headlines: FXStreet and ForexLive. Not financial advice.`; }
+  else $('#cal').innerHTML = '<div class="empty">Could not load data/calendar.json.</div>';
+  if (r.status === 'fulfilled') drawRates(r.value);
+  if (n.status === 'fulfilled') drawNews(n.value);
+}
+drawTL(); tick(); load(); setInterval(load, 120000);
+</script>
+</body>
+</html>
