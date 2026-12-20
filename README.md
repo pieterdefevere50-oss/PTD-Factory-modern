@@ -25,3 +25,12 @@ A GitHub Action (`.github/workflows/update.yml`) runs `scripts/update.mjs` every
 - Feed URLs can change. If a source breaks, the other sources keep working and old data stays in place. Edit `scripts/update.mjs` to swap sources.
 - Check each data provider's terms before using this commercially.
 - Run locally: `node scripts/update.mjs && npx serve .`
+
+
+## New: history, surprise score, watchlist, calculator, alerts
+
+- **First run:** Actions -> *Update history* -> Run workflow with `days` = 120. This fills `data/history.json` (past actual vs forecast). It then tops up daily.
+- **Telegram:** message @BotFather, `/newbot`, copy the token. Send your bot a message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`. In the repo: Settings -> Secrets and variables -> Actions -> add secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. Optional secret `DISCORD_WEBHOOK_URL`.
+- **Optional variables** (same page, Variables tab): `NOTIFY_TZ` (default Europe/Brussels), `DIGEST_HOUR` (default 7), `NOTIFY_CURRENCIES` (e.g. `USD,EUR`), `ALERT_IMPACT` (default `High`, or `High,Medium`).
+- You get a morning digest (Sunday: the week ahead) and a heads-up up to 20 minutes before high-impact releases. GitHub cron can run late, so timing is approximate.
+- Test locally: `DRY_RUN=1 NOW=2026-12-23T12:50:00Z node scripts/notify.mjs`

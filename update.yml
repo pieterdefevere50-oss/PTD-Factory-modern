@@ -22,6 +22,17 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/update.mjs
+      - name: Telegram / Discord messages
+        continue-on-error: true
+        run: node scripts/notify.mjs
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NOTIFY_TZ: ${{ vars.NOTIFY_TZ }}
+          DIGEST_HOUR: ${{ vars.DIGEST_HOUR }}
+          NOTIFY_CURRENCIES: ${{ vars.NOTIFY_CURRENCIES }}
+          ALERT_IMPACT: ${{ vars.ALERT_IMPACT }}
       - name: Commit changes
         run: |
           git config user.name "pipdesk-bot"

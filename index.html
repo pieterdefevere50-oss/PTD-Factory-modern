@@ -111,6 +111,16 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
 .skel{padding:22px 16px;color:var(--mute)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:no-preference){.now{transition:left .5s linear}}
+[hidden]{display:none!important}
+.exp{all:unset;cursor:pointer}.exp:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.det{padding:10px 16px 14px 46px;background:var(--s2);border-bottom:1px solid var(--line);font-size:14px}.det p{margin:0 0 8px}
+.det .hint{font-size:12px;color:var(--mute)}.det svg{width:100%;max-width:460px;height:auto;display:block;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--s1);color:var(--ink);padding:18px;width:min(480px,94vw)}
+dialog::backdrop{background:rgba(5,8,20,.55)}dialog h2{margin:0 0 12px;font:700 18px "Bricolage Grotesque",sans-serif}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fg label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}.fg input,.fg select{width:100%}
+.wg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;font-size:14px;margin-bottom:12px}
+.res{margin-top:12px;border-top:1px solid var(--line)}.res .rt{padding:7px 0}.res .big2{font:800 26px "Bricolage Grotesque",sans-serif}
+@media(max-width:600px){.det{padding-left:16px}.fg{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -119,6 +129,7 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
     <h1 class="brand">pip<b>desk</b></h1>
     <span class="clock" id="clock"></span>
     <select id="tz" aria-label="Time zone"></select>
+    <button id="posb">Position size</button>
     <button id="theme" aria-label="Switch theme">Theme</button>
   </div>
 
@@ -144,6 +155,8 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
         <input type="search" id="q" placeholder="Search events, e.g. CPI or Fed" aria-label="Search events">
         <div class="grp" id="imp"></div>
         <button class="chip" id="past" aria-pressed="false">Hide past</button>
+        <button class="chip" id="wl" aria-pressed="false" title="Filter everything to the pairs you trade">★ My pairs</button>
+        <button class="chip" id="wled" aria-label="Edit my pairs">Edit</button>
         <button class="chip" id="jump" title="Scroll to the next release">Next release</button>
         <button class="chip" id="ics" title="Download the events shown as a calendar file">Add to calendar</button>
         <div class="grp" id="cur"></div>
@@ -154,12 +167,26 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
     </section>
     <aside>
       <section class="card"><h2>Currency strength today</h2><div id="str"></div><div class="sub" id="strsub"></div></section>
+      <section class="card"><h2>Data surprise this week</h2><div id="sur"></div><div class="sub">Releases vs forecast, scaled by each event's usual miss. Higher is better for the currency; unemployment and claims are reversed.</div></section>
       <section class="card"><h2>Major pairs<span class="live" id="livebadge">connecting</span></h2><div id="rates"><div class="skel">Loading prices…</div></div><div class="sub" id="ratesub"></div></section>
       <section class="card"><h2>Headlines</h2><div id="news"><div class="skel">Loading headlines…</div></div></section>
     </aside>
   </main>
   <footer id="foot"></footer>
 </div>
+<dialog id="dlw"><h2>My pairs</h2><div class="wg" id="wlg"></div><div class="sub" style="padding:0 0 12px">“My pairs” filters the calendar, countdown, timeline, prices and headlines to these currencies.</div><button data-close>Done</button></dialog>
+<dialog id="dlp"><h2>Position size</h2>
+ <div class="fg">
+  <label>Account currency<select id="p_acc"></select></label><label>Balance<input id="p_bal" type="number" min="0" step="any" inputmode="decimal"></label>
+  <label>Risk %<input id="p_risk" type="number" min="0" step="0.1" inputmode="decimal"></label><label>Pair<select id="p_pair"></select></label>
+  <label>Direction<select id="p_dir"><option value="long">Long</option><option value="short">Short</option></select></label><label>Entry price<input id="p_entry" type="number" step="any" inputmode="decimal"></label>
+  <label>Stop given as<select id="p_stopm"><option value="pips">Pips</option><option value="price">Price</option></select></label><label>Stop<input id="p_stop" type="number" step="any" inputmode="decimal"></label>
+  <label>Target reward : risk<input id="p_rr" type="number" min="0" step="0.1" inputmode="decimal"></label><label>Leverage (optional)<input id="p_lev" type="number" min="0" step="1" inputmode="decimal"></label>
+ </div>
+ <p><button class="chip" id="p_mkt">Use market price as entry</button></p>
+ <div class="res" id="p_out"></div>
+ <div class="sub" style="padding:8px 0 12px">1 lot = 100,000 units (gold: 100 oz). Prices are live when available, otherwise ECB daily, so confirm pip values with your broker. Not financial advice.</div>
+ <button data-close>Close</button></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
@@ -178,7 +205,7 @@ const sessWin = (tz, s, e, d) => [mod(s*60 - offOf(tz, d), 1440), (e - s) * 60];
 // Forex is closed from Friday 17:00 New York to Sunday 17:00 New York.
 const fxClosed = d => { const c = mod(17*60 - offOf('America/New_York', d), 1440), m = utcMin(d), wd = d.getUTCDay(); return wd === 6 || (wd === 5 && m >= c) || (wd === 0 && m < c); };
 const S = { events:[], cur:new Set(JSON.parse(store.get('cur','[]'))), imp:new Set(JSON.parse(store.get('imp','["High","Medium"]'))),
-  tz:store.get('tz','local'), day:null, q:'', hidePast:false, alerts:new Set(JSON.parse(store.get('alerts','[]'))), fired:new Set() };
+  tz:store.get('tz','local'), day:null, q:'', hidePast:false, alerts:new Set(JSON.parse(store.get('alerts','[]'))), fired:new Set(), open:new Set(), watch:new Set(JSON.parse(store.get('watch','[]'))), wlOn:store.get('wlOn','0')==='1' };
 const zone = () => S.tz === 'local' ? undefined : S.tz;
 const fmt = (o,d) => new Intl.DateTimeFormat('en-GB', { timeZone:zone(), ...o }).format(d);
 const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone:zone() }).format(d);
@@ -219,7 +246,7 @@ function drawCur(){
 
 // ---------- calendar
 const lvl = e => e.impact === 'Holiday' ? 'Low' : e.impact;
-const base = () => S.events.filter(e => S.imp.has(lvl(e)) && (!S.cur.size || S.cur.has(e.currency)));
+const base = () => S.events.filter(e => S.imp.has(lvl(e)) && curOk(e.currency));
 const visible = () => base().filter(e => (S.day === 'all' || dayKey(new Date(e.time)) === S.day) && (!S.q || (e.title + ' ' + e.currency).toLowerCase().includes(S.q)) && (!S.hidePast || new Date(e.time) > Date.now() || e.impact === 'Holiday'));
 const num = s => { const v = parseFloat(String(s).replace(/[^0-9.\-]/g,'')); return isNaN(v) ? null : v; };
 function drawTabs(){
@@ -244,12 +271,13 @@ function drawCal(){
       ${!past && !hol ? `<button class="bell" data-k="${key}" aria-pressed="${S.alerts.has(keyOf(e))}" aria-label="Remind me 5 minutes before">🔔</button>` : '<span></span>'}
       <span class="t">${hol ? 'All day' : fmt({hour:'2-digit',minute:'2-digit',hour12:false}, d)}</span>
       <span class="c">${FLAG[e.currency]||''} ${esc(e.currency)}</span>
-      <span class="ti"><span class="dot ${esc(e.impact)}"></span> ${esc(e.title)}</span>
-      <span class="vals">${actCell(e)}<span class="v" data-l="Forecast">${arrow}${esc(e.forecast)}</span><span class="v" data-l="Previous">${esc(e.previous)}</span></span></div>`;
+      <span class="ti"><button class="exp" data-k="${key}" aria-expanded="${S.open.has(keyOf(e))}"><span class="dot ${esc(e.impact)}"></span> ${esc(e.title)}</button></span>
+      <span class="vals">${actCell(e)}<span class="v" data-l="Forecast">${arrow}${esc(e.forecast)}</span><span class="v" data-l="Previous">${esc(e.previous)}</span></span></div>${S.open.has(keyOf(e)) ? detail(e) : ''}`;
   }
   $('#cal').innerHTML = h;
 }
 $('#cal').onclick = async e => {
+  const x = e.target.closest('.exp'); if (x) { const k = x.dataset.k; S.open.has(k) ? S.open.delete(k) : S.open.add(k); return drawCal(); }
   const b = e.target.closest('.bell'); if (!b) return; const k = b.dataset.k;
   if (S.alerts.has(k)) S.alerts.delete(k);
   else { S.alerts.add(k); if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); toast('Reminder set. Keep this tab open and you will get a ping 5 minutes before.'); }
@@ -263,7 +291,7 @@ function drawTL(){
     const [u, len] = sessWin(tz, s0, e0, now), st = mod(u + off, 1440), parts = st + len > 1440 ? [[st, 1440 - st], [0, st + len - 1440]] : [[st, len]];
     return `<div class="lane"><em>${n}</em>${parts.map(([a,l]) => `<div class="seg" style="left:${pc(a)};width:${pc(l)};background:var(${c})"></div>`).join('')}</div>`;
   }).join('');
-  const today = dayKey(now), ev = S.events.filter(e => dayKey(new Date(e.time)) === today && ['High','Medium'].includes(e.impact) && (!S.cur.size || S.cur.has(e.currency)));
+  const today = dayKey(now), ev = S.events.filter(e => dayKey(new Date(e.time)) === today && ['High','Medium'].includes(e.impact) && curOk(e.currency));
   h += `<div class="lane"><em>Releases</em>${ev.map(e => `<div class="tick ${e.impact}" style="left:${pc(mins(new Date(e.time)))}" title="${esc(fmt({hour:'2-digit',minute:'2-digit',hour12:false}, new Date(e.time)))} ${esc(e.currency)} ${esc(e.title)}"></div>`).join('')}</div>`;
   $('#lanes').innerHTML = h + '<div class="now" id="now"></div>';
   moveNow();
@@ -276,7 +304,7 @@ function tick(){
   $('#clock').textContent = fmt({weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}, now);
   const wk = fxClosed(now);
   $('#pills').innerHTML = (wk ? '<span class="wknd">Weekend: forex market closed</span>' : '') + SESS.map(([n,tz,s0,e0,c]) => { const [u, len] = sessWin(tz, s0, e0, now), on = !wk && mod(utcMin(now) - u, 1440) < len; return `<span class="pill${on ? ' on' : ''}" style="${on ? `color:var(${c})` : ''}">${n} ${on ? 'open' : 'closed'}</span>`; }).join('');
-  const n = S.events.find(e => e.impact === 'High' && new Date(e.time) > now && (!S.cur.size || S.cur.has(e.currency)));
+  const n = S.events.find(e => e.impact === 'High' && new Date(e.time) > now && curOk(e.currency));
   if (!n) { $('#big').textContent = '--:--:--'; $('#big').classList.remove('soon'); $('#evm').textContent = ''; $('#evt').textContent = S.events.length ? 'No more high-impact releases in range' : 'Waiting for data'; }
   else {
     let s = Math.floor((new Date(n.time) - now) / 1000); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), p = x => String(x).padStart(2,'0');
@@ -306,7 +334,7 @@ function renderRates(){
   const live = mode !== 'off' && PAIRS.filter(p => LIVE[p]).length >= 5;
   const items = live ? PAIRS.filter(p => LIVE[p]).map(p => ({pair:p, price:LIVE[p].mid, change:LIVE[p].dayDiffPercent || 0, closed:LIVE[p].marketState === 'closed'}))
     : (ECB ? ECB.rates.map(r => ({pair:r.pair, price:r.price, change:r.change, closed:false})) : []);
-  $('#rates').innerHTML = items.map(r => {
+  $('#rates').innerHTML = (S.wlOn && S.watch.size ? watchItems() : items).map(r => {
     const up = r.change >= 0, dp = r.pair.includes('JPY') ? 3 : r.pair === 'XAUUSD' ? 2 : 5, prev = shown[r.pair];
     const fl = prev !== undefined && prev !== r.price ? ` fl-${r.price > prev ? 'up' : 'dn'}` : ''; shown[r.pair] = r.price;
     return `<div class="rt${fl}"><b>${r.pair === 'XAUUSD' ? 'XAU/USD' : r.pair.slice(0,3) + '/' + r.pair.slice(3)}</b><span>${r.price.toFixed(dp)} ${r.closed ? '' : `<span class="${up ? 'up' : 'dn'}">${up ? '+' : ''}${r.change.toFixed(2)}%</span>`}</span></div>`;
@@ -360,7 +388,7 @@ function matchAct(list){
       const i = [...es].filter(x => bs.has(x)).length, sc = i / ((es.size + bs.size - i) || 1);
       if (sc > top) { top = sc; best = e; }
     }
-    if (best && top >= .34) { ACT.set(keyOf(best), { txt: fmtAct(best, b), dir: b.forecast != null && b.actual !== b.forecast ? (b.actual > b.forecast ? '▲' : '▼') : '' }); n++; }
+    if (best && top >= .34) { ACT.set(keyOf(best), { a: +b.actual, f: b.forecast != null ? +b.forecast : null, txt: fmtAct(best, b), dir: b.forecast != null && b.actual !== b.forecast ? (b.actual > b.forecast ? '▲' : '▼') : '' }); n++; }
   }
   return n;
 }
@@ -371,12 +399,15 @@ async function loadActuals(full){
   for (let a = t0; a < t1; a += step) urls.push(`${BQ}/api/calendar?countries=US,EU,GB,JP,AU,CA,CH,NZ,CN&from=${new Date(a).toISOString()}&to=${new Date(Math.min(a + step, t1)).toISOString()}&limit=500`);
   try {
     const res = await Promise.all(urls.map(u => fetch(u).then(r => r.ok ? r.json() : [])));
-    if (matchAct(res.flat().filter(b => b && b.actual != null))) drawCal();
+    if (matchAct(res.flat().filter(b => b && b.actual != null))) { drawCal(); sur(); }
   } catch {}
 }
-const drawNews = j => $('#news').innerHTML = j.items.map(n => `<a class="news" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}<small>${esc(n.source)}, ${ago(n.time)}</small></a>`).join('') || '<div class="empty">No headlines yet.</div>';
+let NEWS = {items:[]};
+const KW = {USD:'usd|dollar|fed|fomc|powell|treasur|payroll|nfp',EUR:'eur|euro|ecb|lagarde',GBP:'gbp|sterling|pound|boe|bank of england|bailey',JPY:'jpy|yen|boj|ueda|japan',AUD:'aud|aussie|rba|australia',CAD:'cad|loonie|boc|canad',CHF:'chf|franc|snb|swiss',NZD:'nzd|kiwi|rbnz|new zealand',XAU:'gold|xau|bullion'};
+const drawNews = j => { if (j) NEWS = j; const w = S.wlOn && S.watch.size, cs = new Set([...wlCur(), ...[...S.watch].filter(p => p.startsWith('XAU')).map(() => 'XAU')]), re = new RegExp('\\b(' + [...cs].map(c => KW[c]).join('|') + ')', 'i'), items = w ? NEWS.items.filter(n => re.test(n.title)) : NEWS.items;
+  $('#news').innerHTML = items.map(n => `<a class="news" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}<small>${esc(n.source)}, ${ago(n.time)}</small></a>`).join('') || `<div class="empty">${w ? 'No headlines match your pairs right now.' : 'No headlines yet.'}</div>`; };
 
-function drawAll(){ drawCur(); drawTabs(); drawCal(); drawTL(); tick(); }
+function drawAll(){ drawCur(); drawTabs(); drawCal(); drawTL(); tick(); drawNews(); renderRates(); sur(); }
 async function load(){
   const j = f => fetch(`data/${f}.json?t=${Date.now()}`).then(r => { if (!r.ok) throw 0; return r.json(); });
   const [c, r, n] = await Promise.allSettled([j('calendar'), j('rates'), j('news')]);
@@ -389,6 +420,104 @@ async function load(){
   if (r.status === 'fulfilled') drawRates(r.value);
   if (n.status === 'fulfilled') drawNews(n.value);
 }
+// ---------- pairs, rates maths, watchlist
+const MAJ = ['USD','EUR','GBP','JPY','AUD','CAD','CHF','NZD'];
+const PL = ['EURUSD','GBPUSD','USDJPY','USDCHF','AUDUSD','USDCAD','NZDUSD','EURGBP','EURJPY','EURCHF','EURAUD','EURCAD','EURNZD','GBPJPY','GBPCHF','GBPAUD','GBPCAD','GBPNZD','AUDJPY','AUDCAD','AUDCHF','AUDNZD','CADJPY','CADCHF','CHFJPY','NZDJPY','NZDCAD','NZDCHF','XAUUSD'];
+const ccys = p => [p.slice(0,3), p.slice(3)], pf = p => p.slice(0,3) + '/' + p.slice(3), dpOf = p => p.includes('JPY') ? 3 : p === 'XAUUSD' ? 2 : 5;
+const wlCur = () => { const c = new Set(); S.watch.forEach(p => ccys(p).forEach(x => x !== 'XAU' && c.add(x))); return c; };
+const curOk = c => { const a = S.wlOn && S.watch.size ? wlCur() : S.cur.size ? S.cur : null; return !a || a.has(c); };
+function usd(){ // value of each currency in USD, now and at the previous close, from live prices over ECB
+  const src = {}; (ECB?.rates || []).forEach(r => src[r.pair] = r);
+  if (mode !== 'off') PAIRS.forEach(p => LIVE[p] && (src[p] = {price:LIVE[p].mid, change:LIVE[p].dayDiffPercent || 0}));
+  const n = {USD:1}, o = {USD:1};
+  [['EUR','EURUSD',0],['GBP','GBPUSD',0],['AUD','AUDUSD',0],['NZD','NZDUSD',0],['JPY','USDJPY',1],['CHF','USDCHF',1],['CAD','USDCAD',1]].forEach(([c,p,inv]) => { const r = src[p]; if (!r) return; const q = r.price / (1 + r.change / 100); n[c] = inv ? 1 / r.price : r.price; o[c] = inv ? 1 / q : q; });
+  return {n, o, src};
+}
+function quote(p){ const {n, o, src} = usd(); if (p === 'XAUUSD') return src[p] ? {price:src[p].price, change:src[p].change} : null;
+  const [b, q] = ccys(p); if (!n[b] || !n[q]) return null; const price = n[b] / n[q]; return {price, change:(price / (o[b] / o[q]) - 1) * 100}; }
+const watchItems = () => [...S.watch].map(p => { const r = quote(p); return r && {pair:p, price:r.price, change:r.change, closed:false}; }).filter(Boolean);
+const saveW = () => { store.set('watch', JSON.stringify([...S.watch])); store.set('wlOn', S.wlOn ? '1' : '0'); };
+function syncWl(){ $('#wl').setAttribute('aria-pressed', S.wlOn); $('#cur').hidden = S.wlOn && S.watch.size > 0; $('#wl').textContent = S.wlOn && S.watch.size ? '★ ' + [...wlCur()].join(' ') : '★ My pairs'; }
+$('#wlg').innerHTML = PL.map(p => `<label><input type="checkbox" value="${p}"> ${pf(p)}</label>`).join('');
+$('#wlg').querySelectorAll('input').forEach(i => { i.checked = S.watch.has(i.value); i.onchange = () => { i.checked ? S.watch.add(i.value) : S.watch.delete(i.value); S.wlOn = S.watch.size > 0; saveW(); syncWl(); drawAll(); }; });
+$('#wl').onclick = () => { if (!S.wlOn && !S.watch.size) return $('#dlw').showModal(); S.wlOn = !S.wlOn; saveW(); syncWl(); drawAll(); };
+$('#wled').onclick = () => $('#dlw').showModal();
+document.querySelectorAll('dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d || e.target.dataset.close !== undefined) d.close(); }); });
+syncWl();
+
+// ---------- history, surprise, event detail
+let HIST = {series:[]};
+const sdOf = s => s._sd ??= (() => { const d = s.p.filter(x => x[1] != null && x[2] != null).map(x => x[1] - x[2]); if (d.length < 4) return 0; const m = d.reduce((a, b) => a + b, 0) / d.length; return Math.sqrt(d.reduce((a, b) => a + (b - m) ** 2, 0) / d.length); })();
+const pol = t => /unemployment (rate|claims)|jobless claims|initial claims|continuing claims|claimant|unemployed/i.test(t) ? -1 : 1;
+function seriesFor(e){
+  if (e._s !== undefined) return e._s;
+  const es = (e._t ??= new Set(norm(e.title))); let best = null, top = 0;
+  for (const s of HIST.series) { if (s.c !== e.currency) continue; const bs = (s._t ??= new Set(norm(s.n)));
+    if (es.has('core') !== bs.has('core')) continue; const p1 = per(es), p2 = per(bs); if (p1 && p2 && p1 !== p2) continue;
+    const i = [...es].filter(x => bs.has(x)).length, sc = i / ((es.size + bs.size - i) || 1); if (sc > top) { top = sc; best = s; } }
+  return e._s = top >= .5 ? best : null;
+}
+const zOf = (e, a, f) => { if (a == null || f == null) return null; const s = seriesFor(e), sd = s ? sdOf(s) : 0, d = a - f; return Math.max(-2, Math.min(2, sd > 0 ? d / sd : Math.sign(d))) * pol(e.title); };
+const fmtV = (s, v) => (+v.toFixed(Math.min(s.d ?? 1, 3))).toLocaleString('en', {maximumFractionDigits:3}) + (s.u === 'percent' ? '%' : ({thousands:'K',millions:'M',billions:'B',trillions:'T'}[s.m] || ''));
+const WHY = [[/non-?farm|payroll|employment change/i,'Net new jobs last month.','Strong hiring points to higher rates and tends to lift the currency.'],
+ [/unemployment|claims|claimant/i,'People out of work, or newly claiming benefits.','Lower than forecast reads as a strong labour market.'],
+ [/pce/i,'The inflation gauge the Fed prefers.','Hotter than forecast raises rate-hike bets.'],
+ [/ppi|producer/i,'Prices at the factory gate.','An early hint for consumer inflation.'],
+ [/cpi|consumer price|inflation/i,'How fast consumer prices rise.','Hotter than forecast raises rate-hike bets and usually lifts the currency.'],
+ [/gdp/i,'Total output of the economy.','Faster growth than forecast supports the currency; revisions matter too.'],
+ [/pmi|ism/i,'Survey of purchasing managers; above 50 means expansion.','An early read on business conditions.'],
+ [/retail sales/i,'Spending in shops.','Consumers drive most economies.'],
+ [/rate|decision|statement|press conf/i,'A central bank policy decision.','The biggest driver of a currency; the tone often matters more than the number.'],
+ [/speaks|speech|testif|minutes/i,'A central banker speaking, or a record of a meeting.','No forecast number. Tone on rates can move prices fast.']];
+function detail(e){
+  const w = WHY.find(x => x[0].test(e.title)), s = seriesFor(e), a = ACT.get(keyOf(e)), z = a ? zOf(e, a.a, a.f) : null;
+  let h = `<div class="det"><p>${esc(w ? w[1] + ' ' + w[2] : 'Economic data release. Better than forecast usually supports the currency.')}${pol(e.title) < 0 ? ' Here lower is better for the currency.' : ''}</p>`;
+  if (z !== null) h += `<p><b>This release:</b> ${z > .15 ? 'beat' : z < -.15 ? 'missed' : 'in line with'} forecast, ${z > .15 ? 'good' : z < -.15 ? 'bad' : 'neutral'} for ${esc(e.currency)} (surprise ${z >= 0 ? '+' : ''}${z.toFixed(1)}).</p>`;
+  const pts = s ? s.p.slice(-12) : [];
+  if (pts.length < 2) return h + `<p class="hint">${HIST.series.length ? 'No past results found for this event.' : 'No history yet. Run the “Update history” workflow once.'}</p></div>`;
+  const vs = pts.flatMap(x => [x[1], x[2]]).filter(v => v != null), lo = Math.min(...vs), hi = Math.max(...vs), Y = v => 8 + (hi === lo ? 36 : (hi - v) / (hi - lo) * 76), X = i => 14 + i * 332 / (pts.length - 1);
+  let beat = 0, n = 0, dots = '';
+  pts.forEach((x, i) => { if (x[1] == null) return; const q = x[2] == null ? null : zOf(e, x[1], x[2]); if (q !== null) { n++; q > 0 && beat++; }
+    dots += (x[2] != null ? `<circle cx="${X(i)}" cy="${Y(x[2])}" r="4.5" fill="none" stroke="currentColor"/>` : '') + `<circle cx="${X(i)}" cy="${Y(x[1])}" r="4" fill="${q === null ? 'var(--acc)' : q > 0 ? 'var(--up)' : q < 0 ? 'var(--dn)' : 'var(--mute)'}"><title>${x[0].slice(0,10)}: actual ${fmtV(s, x[1])}, forecast ${x[2] == null ? 'n/a' : fmtV(s, x[2])}</title></circle>`; });
+  const line = pts.map((x, i) => x[1] == null ? '' : X(i) + ',' + Y(x[1])).filter(Boolean).join(' ');
+  return h + `<svg viewBox="0 0 360 92" role="img" aria-label="Past results against forecast"><polyline points="${line}" fill="none" stroke="var(--line)" stroke-width="2"/>${dots}</svg><p class="hint">Filled dot: actual (green better than forecast for the currency, red worse). Ring: forecast. Last ${pts.length} releases${n ? `, ${beat} of ${n} beat forecast` : ''}.</p></div>`;
+}
+function sur(){
+  const m = {}, cut = Date.now() - 7 * 864e5;
+  S.events.forEach(e => { const a = ACT.get(keyOf(e)); if (!a || !['High','Medium'].includes(e.impact) || new Date(e.time) < cut) return; const z = zOf(e, a.a, a.f); if (z === null) return; const w = e.impact === 'High' ? 2 : 1, o = m[e.currency] ??= [0, 0, 0]; o[0] += z * w; o[1] += w; o[2]++; });
+  $('#sur').innerHTML = Object.entries(m).map(([c, o]) => [c, o[0] / o[1], o[2]]).sort((a, b) => b[1] - a[1]).map(([c, v, n]) => `<div class="st"><b>${c}</b><div class="trk"><i style="left:${v >= 0 ? 50 : 50 + v * 25}%;width:${Math.abs(v) * 25}%;background:var(--${v >= 0 ? 'up' : 'dn'})"></i></div><span class="${v >= 0 ? 'up' : 'dn'}" title="${n} releases">${v >= 0 ? '+' : ''}${v.toFixed(1)}</span></div>`).join('') || '<div class="sub">Appears once this week\'s releases are out.</div>';
+}
+const loadHist = () => fetch('data/history.json?t=' + Date.now()).then(r => r.ok ? r.json() : Promise.reject()).then(j => { HIST = j; S.events.forEach(e => delete e._s); drawCal(); sur(); }).catch(() => {});
+loadHist(); setInterval(loadHist, 18e5);
+
+// ---------- position size calculator
+const PS = JSON.parse(store.get('pos', '{"acc":"USD","bal":"10000","risk":"1","pair":"EURUSD","dir":"long","stopm":"pips","stop":"20","rr":"2","lev":""}')), pi = k => $('#p_' + k), PK = ['acc','bal','risk','pair','dir','stopm','stop','rr','lev'];
+pi('acc').innerHTML = MAJ.map(c => `<option>${c}</option>`).join(''); pi('pair').innerHTML = PL.map(p => `<option value="${p}">${pf(p)}</option>`).join('');
+[...PK, 'entry'].forEach(k => { const el = pi(k); if (PS[k] !== undefined) el.value = PS[k]; el.oninput = el.onchange = () => { if (k === 'pair') pi('entry').value = ''; calc(); }; });
+const fillEntry = force => { const q = quote(pi('pair').value); if (q && (force || !pi('entry').value)) pi('entry').value = q.price.toFixed(dpOf(pi('pair').value)); };
+$('#posb').onclick = () => { $('#dlp').showModal(); calc(); };
+$('#p_mkt').onclick = () => { fillEntry(true); calc(); };
+function calc(){
+  store.set('pos', JSON.stringify(Object.fromEntries(PK.map(k => [k, pi(k).value]))));
+  fillEntry(false);
+  const g = k => +pi(k).value, p = pi('pair').value, [b, q] = ccys(p), acc = pi('acc').value, long = pi('dir').value === 'long', byPips = pi('stopm').value === 'pips', out = $('#p_out'), u = usd().n, entry = g('entry');
+  const msg = t => out.innerHTML = `<div class="empty" style="padding:14px 0">${t}</div>`;
+  if (!(g('bal') > 0 && g('risk') > 0 && g('stop') > 0 && entry > 0)) return msg('Enter balance, risk, entry and stop.');
+  if (!u[q] || !u[acc]) return msg('No prices yet to convert into your account currency.');
+  const pip = p === 'XAUUSD' ? .1 : q === 'JPY' ? .01 : .0001, size = p === 'XAUUSD' ? 100 : 1e5, dp = dpOf(p);
+  const pips = byPips ? g('stop') : Math.abs(entry - g('stop')) / pip, stopPx = byPips ? entry + (long ? -1 : 1) * pips * pip : g('stop');
+  if (!byPips && (long ? stopPx >= entry : stopPx <= entry)) return msg(`For a ${long ? 'long' : 'short'} the stop must be ${long ? 'below' : 'above'} the entry.`);
+  const pv = pip * size * u[q] / u[acc], risk = g('bal') * g('risk') / 100, lots = Math.floor(risk / (pips * pv) * 100) / 100;
+  if (lots < .01) return msg(`Risk of ${money(risk, acc)} is too small for a 0.01 lot with a ${pips.toFixed(1)} pip stop.`);
+  const real = lots * pips * pv, notional = lots * size * (b === 'XAU' ? entry : u[b]) / u[acc], rr = g('rr'), tp = entry + (long ? 1 : -1) * pips * pip * rr;
+  const row = (l, v) => `<div class="rt"><span>${l}</span><b>${v}</b></div>`;
+  out.innerHTML = `<div class="rt"><span>Position size</span><span class="big2">${lots.toFixed(2)} lots</span></div>` + row('Units', (lots * size).toLocaleString('en')) +
+    row('Risk', `${money(real, acc)} (${(real / g('bal') * 100).toFixed(2)}%)`) + row('Stop', `${pips.toFixed(1)} pips at ${stopPx.toFixed(dp)}`) +
+    (rr > 0 ? row(`Target ${rr}R`, `${tp.toFixed(dp)} for ${money(real * rr, acc)}`) : '') + row('Pip value per lot', money(pv, acc)) + row('Position value', money(notional, acc)) +
+    (g('lev') > 0 ? row('Margin at 1:' + g('lev'), money(notional / g('lev'), acc)) : '');
+}
+const money = (v, c) => new Intl.NumberFormat('en', {style:'currency', currency:c}).format(v);
+
 function pruneAlerts(){ const cut = Date.now() - 36e5; for (const k of [...S.alerts]) if (new Date(k.split('|')[0]) < cut) S.alerts.delete(k); store.set('alerts', JSON.stringify([...S.alerts])); }
 drawTL(); tick(); load(); startLive();
 setInterval(() => { if (!document.hidden) load(); }, 120000);
