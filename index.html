@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pipdesk – Forex calendar, sessions and market pulse</title>
+<meta name="description" content="Free forex economic calendar with live countdown, trading session map, currency strength, major pairs and headlines.">
+<meta name="theme-color" content="#2f5bff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f5bff'/%3E%3Cpath d='M12 44l12-14 10 8 18-22' fill='none' stroke='white' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
@@ -22,16 +25,19 @@ button,select,input{font:inherit;color:var(--ink);background:var(--s1);border:1p
 button{cursor:pointer}button:hover{border-color:var(--acc)}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:16px 0 12px}
-.brand{font:800 26px/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;margin-right:auto}
+.brand{font:800 26px/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.04em;margin:0 auto 0 0}
 .brand b{color:var(--acc);font-weight:800}
 .clock{font-weight:600;color:var(--mute)}
 .hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:14px}
-@media(max-width:900px){.hero,.layout{grid-template-columns:1fr!important}}
+@media(max-width:900px){.hero,.layout{grid-template-columns:minmax(0,1fr)!important}}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:14px}
 .cd{padding:18px 20px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(135deg,var(--s1),var(--s2))}
 .cd small{color:var(--mute)}
 .big{font:800 clamp(38px,6vw,58px)/1 "Bricolage Grotesque",sans-serif;letter-spacing:-.03em}
 .evt{font-size:17px;font-weight:600}
+.evm{font-size:13px;color:var(--mute);min-height:1.2em}
+.big.soon{color:var(--hi)}
+.wknd{padding:2px 10px;font-size:12px;border-radius:999px;background:var(--s2);color:var(--mute);font-weight:600}
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
 .pill{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
 .pill.on{color:var(--ink);border-color:currentColor;font-weight:600}
@@ -45,6 +51,8 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}
 .now{position:absolute;top:-4px;bottom:16px;left:0;width:2px;background:var(--ink);z-index:3;border-radius:2px}
 .hrs{display:flex;justify-content:space-between;padding-left:70px;font-size:11px;color:var(--mute)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;margin:14px 0 30px;align-items:start}
+.stk{background:var(--s1);border-radius:14px 14px 0 0}
+@media(min-width:901px){.stk{position:sticky;top:0;z-index:5;box-shadow:0 1px 0 var(--line)}}
 .tools{display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
 .tools input[type=search]{flex:1;min-width:130px}
 .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -55,11 +63,13 @@ button{cursor:pointer}button:hover{border-color:var(--acc)}
 .tab[aria-pressed=true]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
 .tab i{display:flex;gap:2px;height:6px}.tab i s{width:6px;height:6px;border-radius:50%;background:var(--hi)}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
-.High{background:var(--hi)}.Medium{background:var(--md)}.Low{background:var(--lo)}.Holiday{background:var(--mute)}
+.dot.High,.tick.High{background:var(--hi)}.dot.Medium,.tick.Medium{background:var(--md)}.dot.Low,.tick.Low{background:var(--lo)}.dot.Holiday{background:var(--mute)}
 .cols,.row{display:grid;grid-template-columns:30px 52px 66px minmax(0,1fr) 72px 72px 72px;gap:8px;align-items:center;padding:9px 12px}
+.vals{display:contents}
+.ti{min-width:0;overflow-wrap:anywhere}
 .cols{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line)}
 .row{border-bottom:1px solid var(--line);border-left:3px solid transparent}
-.row.High{background:none;border-left-color:var(--hi)}.row.Medium{border-left-color:var(--md)}
+.row.High{border-left-color:var(--hi)}.row.Medium{border-left-color:var(--md)}.row.Low,.row.Holiday{border-left-color:transparent}
 .row.past{opacity:.45}
 .row.nx{background:var(--glow);box-shadow:inset 0 0 0 1px var(--acc)}
 .row .t{color:var(--mute)}.row .c{font-weight:600}.row .ti{font-weight:500}
@@ -82,20 +92,31 @@ aside h2{padding:14px 14px 0}
 .live{font:600 11px Figtree,sans-serif;padding:2px 8px;border-radius:999px;margin-left:8px;border:1px solid var(--line);color:var(--mute);vertical-align:2px}
 .live.on{color:var(--up);border-color:var(--up)}
 .live.on::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--up);margin-right:5px}
-.fl-up{animation:fu 1s}.fl-dn{animation:fd 1s}
+@media(prefers-reduced-motion:no-preference){.fl-up{animation:fu 1s}.fl-dn{animation:fd 1s}}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 35%,transparent)}}
 @keyframes fd{from{background:color-mix(in srgb,var(--dn) 35%,transparent)}}
 .act{font-weight:700}.act.ab{color:var(--acc)}
 footer{color:var(--mute);font-size:12px;padding-bottom:36px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9;max-width:90vw}
-@media(max-width:600px){.cols,.row{grid-template-columns:22px 40px 48px minmax(0,1fr) 44px 44px 44px;gap:5px;padding-left:8px;padding-right:8px;font-size:13px}}
+@media(max-width:600px){
+ .cols{display:none}
+ .row{grid-template-columns:24px 42px 52px minmax(0,1fr);gap:2px 6px;padding:10px 8px;font-size:14px}
+ .vals{display:flex;grid-column:4;gap:4px 14px;flex-wrap:wrap;font-size:12px}
+ .vals .v{text-align:left}.vals .v:empty{display:none}
+ .vals .v::before{content:attr(data-l) " ";color:var(--mute);font-weight:400}
+ .tools{padding:10px 8px}
+ .top{gap:8px}.brand{width:auto}.clock{margin-left:auto}#tz{flex:1;min-width:0}
+}
+.stale{color:var(--md);font-weight:600}
+.skel{padding:22px 16px;color:var(--mute)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(prefers-reduced-motion:no-preference){.now{transition:left .5s linear}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="brand">pip<b>desk</b></div>
+    <h1 class="brand">pip<b>desk</b></h1>
     <span class="clock" id="clock"></span>
     <select id="tz" aria-label="Time zone"></select>
     <button id="theme" aria-label="Switch theme">Theme</button>
@@ -104,8 +125,9 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
   <section class="hero">
     <div class="card cd">
       <small id="cdl">Next high-impact release</small>
-      <div class="big" id="big">--:--:--</div>
+      <div class="big" id="big" aria-live="off">--:--:--</div>
       <div class="evt" id="evt">Waiting for data</div>
+      <div class="evm" id="evm"></div>
       <div class="pills" id="pills"></div>
     </div>
     <div class="card tl"><h2>Today across the sessions</h2>
@@ -114,28 +136,31 @@ footer{color:var(--mute);font-size:12px;padding-bottom:36px}
     </div>
   </section>
 
-  <div class="layout">
+  <main class="layout">
     <section class="card" aria-label="Economic calendar">
-      <div class="tabs" id="tabs"></div>
+     <div class="stk">
+      <div class="tabs" id="tabs" role="group" aria-label="Day"></div>
       <div class="tools">
         <input type="search" id="q" placeholder="Search events, e.g. CPI or Fed" aria-label="Search events">
         <div class="grp" id="imp"></div>
         <button class="chip" id="past" aria-pressed="false">Hide past</button>
+        <button class="chip" id="jump" title="Scroll to the next release">Next release</button>
         <button class="chip" id="ics" title="Download the events shown as a calendar file">Add to calendar</button>
         <div class="grp" id="cur"></div>
       </div>
       <div class="cols"><span></span><span>Time</span><span>Cur</span><span>Event</span><span class="v">Actual</span><span class="v">Forecast</span><span class="v">Previous</span></div>
-      <div id="cal"></div>
+     </div>
+      <div id="cal"><div class="skel">Loading calendar…</div></div>
     </section>
     <aside>
       <section class="card"><h2>Currency strength today</h2><div id="str"></div><div class="sub" id="strsub"></div></section>
-      <section class="card"><h2>Major pairs<span class="live" id="livebadge">connecting</span></h2><div id="rates"></div><div class="sub" id="ratesub"></div></section>
-      <section class="card"><h2>Headlines</h2><div id="news"></div></section>
+      <section class="card"><h2>Major pairs<span class="live" id="livebadge">connecting</span></h2><div id="rates"><div class="skel">Loading prices…</div></div><div class="sub" id="ratesub"></div></section>
+      <section class="card"><h2>Headlines</h2><div id="news"><div class="skel">Loading headlines…</div></div></section>
     </aside>
-  </div>
+  </main>
   <footer id="foot"></footer>
 </div>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
@@ -145,7 +170,13 @@ const store = { get(k,d){ try { return localStorage.getItem(k) ?? d; } catch { r
 const mod = (a,n) => ((a % n) + n) % n;
 const FLAG = {USD:'🇺🇸',EUR:'🇪🇺',GBP:'🇬🇧',JPY:'🇯🇵',AUD:'🇦🇺',CAD:'🇨🇦',CHF:'🇨🇭',NZD:'🇳🇿',CNY:'🇨🇳'};
 const ZONES = [['My local time','local'],['UTC','UTC'],['New York','America/New_York'],['London','Europe/London'],['Brussels','Europe/Brussels'],['Dubai','Asia/Dubai'],['Tokyo','Asia/Tokyo'],['Sydney','Australia/Sydney']];
-const SESS = [['Sydney',22,31,'--sy'],['Tokyo',0,9,'--tk'],['London',8,17,'--ld'],['New York',13,22,'--ny']];
+// Sessions are defined in each city's local business hours so they follow daylight saving automatically.
+const SESS = [['Sydney','Australia/Sydney',8,17,'--sy'],['Tokyo','Asia/Tokyo',9,18,'--tk'],['London','Europe/London',8,17,'--ld'],['New York','America/New_York',8,17,'--ny']];
+const utcMin = d => d.getUTCHours()*60 + d.getUTCMinutes();
+const offOf = (tz, d) => { const p = new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d); return ((+p.find(x=>x.type==='hour').value*60 + +p.find(x=>x.type==='minute').value) - utcMin(d) + 2160) % 1440 - 720; };
+const sessWin = (tz, s, e, d) => [mod(s*60 - offOf(tz, d), 1440), (e - s) * 60]; // [start in UTC minutes, length]
+// Forex is closed from Friday 17:00 New York to Sunday 17:00 New York.
+const fxClosed = d => { const c = mod(17*60 - offOf('America/New_York', d), 1440), m = utcMin(d), wd = d.getUTCDay(); return wd === 6 || (wd === 5 && m >= c) || (wd === 0 && m < c); };
 const S = { events:[], cur:new Set(JSON.parse(store.get('cur','[]'))), imp:new Set(JSON.parse(store.get('imp','["High","Medium"]'))),
   tz:store.get('tz','local'), day:null, q:'', hidePast:false, alerts:new Set(JSON.parse(store.get('alerts','[]'))), fired:new Set() };
 const zone = () => S.tz === 'local' ? undefined : S.tz;
@@ -169,10 +200,14 @@ $('#imp').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('#cur').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c; S.cur.has(c) ? S.cur.delete(c) : S.cur.add(c); store.set('cur', JSON.stringify([...S.cur])); drawAll(); };
 $('#q').oninput = e => { S.q = e.target.value.trim().toLowerCase(); drawCal(); };
 $('#past').onclick = e => { S.hidePast = !S.hidePast; e.target.setAttribute('aria-pressed', S.hidePast); drawCal(); };
+$('#jump').onclick = () => { const n = document.querySelector('.row.nx'); if (n) n.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth', block:'center'}); else toast('No upcoming release matches the current filters.'); };
 $('#ics').onclick = () => {
-  const z = x => x.toISOString().replace(/[-:]/g,'').slice(0,15) + 'Z', L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pipdesk//EN'];
-  visible().forEach((e,i) => { const d = new Date(e.time); L.push('BEGIN:VEVENT',`UID:pd${i}-${+d}@pipdesk`,'DTSTAMP:'+z(new Date()),'DTSTART:'+z(d),'DTEND:'+z(new Date(+d+18e5)),
-    `SUMMARY:[${e.currency}] ${e.title.replace(/[,;]/g,' ')}`,`DESCRIPTION:${e.impact} impact. Forecast ${e.forecast||'-'}. Previous ${e.previous||'-'}.`,'END:VEVENT'); });
+  const z = x => x.toISOString().replace(/[-:]/g,'').slice(0,15) + 'Z', q = t => String(t).replace(/\\/g,'\\\\').replace(/[,;]/g,m => '\\' + m).replace(/\r?\n/g,'\\n');
+  const list = visible().filter(e => e.impact !== 'Holiday'); if (!list.length) return toast('No events to export with the current filters.');
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Pipdesk//EN','CALSCALE:GREGORIAN'];
+  list.forEach(e => { const d = new Date(e.time); L.push('BEGIN:VEVENT',`UID:${+d}-${e.currency}-${e.title.replace(/\W+/g,'').slice(0,40)}@pipdesk`,'DTSTAMP:'+z(new Date()),'DTSTART:'+z(d),'DTEND:'+z(new Date(+d+18e5)),
+    `SUMMARY:${q(`[${e.currency}] ${e.title}`)}`,`DESCRIPTION:${q(`${e.impact} impact. Forecast ${e.forecast||'-'}. Previous ${e.previous||'-'}.`)}`,
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Release in 5 minutes','TRIGGER:-PT5M','END:VALARM','END:VEVENT'); });
   L.push('END:VCALENDAR');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n')], {type:'text/calendar'})); a.download = 'pipdesk-events.ics'; a.click();
 };
@@ -189,7 +224,7 @@ const visible = () => base().filter(e => (S.day === 'all' || dayKey(new Date(e.t
 const num = s => { const v = parseFloat(String(s).replace(/[^0-9.\-]/g,'')); return isNaN(v) ? null : v; };
 function drawTabs(){
   const b = base(), days = [...new Set(S.events.map(e => dayKey(new Date(e.time))))].sort(), today = dayKey(new Date());
-  if (!S.day) S.day = days.includes(today) ? today : 'all';
+  if (!S.day || (S.day !== 'all' && !days.includes(S.day))) S.day = days.includes(today) ? today : 'all';
   $('#tabs').innerHTML = `<button class="tab" data-d="all" aria-pressed="${S.day==='all'}"><b>Week</b><i></i></button>` + days.map(k => {
     const ev = S.events.filter(e => dayKey(new Date(e.time)) === k), hi = ev.filter(e => e.impact === 'High').length, d = new Date(ev[0].time);
     return `<button class="tab" data-d="${k}" aria-pressed="${S.day===k}"><b>${fmt({weekday:'short',day:'numeric'}, d)}</b><i>${'<s></s>'.repeat(Math.min(hi,4))}</i></button>`;
@@ -210,7 +245,7 @@ function drawCal(){
       <span class="t">${hol ? 'All day' : fmt({hour:'2-digit',minute:'2-digit',hour12:false}, d)}</span>
       <span class="c">${FLAG[e.currency]||''} ${esc(e.currency)}</span>
       <span class="ti"><span class="dot ${esc(e.impact)}"></span> ${esc(e.title)}</span>
-      ${actCell(e)}<span class="v">${arrow}${esc(e.forecast)}</span><span class="v">${esc(e.previous)}</span></div>`;
+      <span class="vals">${actCell(e)}<span class="v" data-l="Forecast">${arrow}${esc(e.forecast)}</span><span class="v" data-l="Previous">${esc(e.previous)}</span></span></div>`;
   }
   $('#cal').innerHTML = h;
 }
@@ -223,9 +258,9 @@ $('#cal').onclick = async e => {
 
 // ---------- session timeline
 function drawTL(){
-  const now = new Date(), off = mod(mins(now) - (now.getUTCHours()*60 + now.getUTCMinutes()), 1440), pc = m => (m / 1440 * 100).toFixed(2) + '%';
-  let h = SESS.map(([n,s,e,c]) => {
-    const st = mod(s*60 + off, 1440), len = (e - s) * 60, parts = st + len > 1440 ? [[st, 1440 - st], [0, st + len - 1440]] : [[st, len]];
+  const now = new Date(), off = mod(mins(now) - utcMin(now), 1440), pc = m => (m / 1440 * 100).toFixed(2) + '%';
+  let h = SESS.map(([n,tz,s0,e0,c]) => {
+    const [u, len] = sessWin(tz, s0, e0, now), st = mod(u + off, 1440), parts = st + len > 1440 ? [[st, 1440 - st], [0, st + len - 1440]] : [[st, len]];
     return `<div class="lane"><em>${n}</em>${parts.map(([a,l]) => `<div class="seg" style="left:${pc(a)};width:${pc(l)};background:var(${c})"></div>`).join('')}</div>`;
   }).join('');
   const today = dayKey(now), ev = S.events.filter(e => dayKey(new Date(e.time)) === today && ['High','Medium'].includes(e.impact) && (!S.cur.size || S.cur.has(e.currency)));
@@ -239,14 +274,16 @@ function moveNow(){ const n = $('#now'); if (n) n.style.left = `calc(70px + (100
 function tick(){
   const now = new Date();
   $('#clock').textContent = fmt({weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}, now);
-  const uh = now.getUTCHours() + now.getUTCMinutes() / 60;
-  $('#pills').innerHTML = SESS.map(([n,s,e,c]) => { const on = (uh >= s && uh < e) || (uh + 24 >= s && uh + 24 < e); return `<span class="pill${on ? ' on' : ''}" style="${on ? `color:var(${c})` : ''}">${n} ${on ? 'open' : 'closed'}</span>`; }).join('');
+  const wk = fxClosed(now);
+  $('#pills').innerHTML = (wk ? '<span class="wknd">Weekend: forex market closed</span>' : '') + SESS.map(([n,tz,s0,e0,c]) => { const [u, len] = sessWin(tz, s0, e0, now), on = !wk && mod(utcMin(now) - u, 1440) < len; return `<span class="pill${on ? ' on' : ''}" style="${on ? `color:var(${c})` : ''}">${n} ${on ? 'open' : 'closed'}</span>`; }).join('');
   const n = S.events.find(e => e.impact === 'High' && new Date(e.time) > now && (!S.cur.size || S.cur.has(e.currency)));
-  if (!n) { $('#big').textContent = '--:--:--'; $('#evt').textContent = S.events.length ? 'No more high-impact releases in range' : 'Waiting for data'; }
+  if (!n) { $('#big').textContent = '--:--:--'; $('#big').classList.remove('soon'); $('#evm').textContent = ''; $('#evt').textContent = S.events.length ? 'No more high-impact releases in range' : 'Waiting for data'; }
   else {
     let s = Math.floor((new Date(n.time) - now) / 1000); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), p = x => String(x).padStart(2,'0');
     $('#big').textContent = d ? `${d}d ${p(h)}h ${p(m)}m` : `${p(h)}:${p(m)}:${p(s % 60)}`;
     $('#evt').textContent = `${FLAG[n.currency]||''} ${n.currency} ${n.title}`;
+    $('#big').classList.toggle('soon', s < 900);
+    $('#evm').textContent = `${fmt({weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}, new Date(n.time))} · Forecast ${n.forecast || '–'} · Previous ${n.previous || '–'}`;
   }
   for (const e of S.events) {
     const k = keyOf(e), dt = new Date(e.time) - now;
@@ -327,7 +364,7 @@ function matchAct(list){
   }
   return n;
 }
-const actCell = e => { const a = ACT.get(keyOf(e)); return a ? `<span class="v act ab" title="Actual result. ${a.dir === '▲' ? 'Above' : a.dir === '▼' ? 'Below' : 'In line with'} forecast.">${a.dir} ${esc(a.txt)}</span>` : '<span class="v"></span>'; };
+const actCell = e => { const a = ACT.get(keyOf(e)); return a ? `<span class="v act ab" data-l="Actual" title="Actual result. ${a.dir === '▲' ? 'Above' : a.dir === '▼' ? 'Below' : 'In line with'} forecast.">${a.dir} ${esc(a.txt)}</span>` : '<span class="v" data-l="Actual"></span>'; };
 async function loadActuals(full){
   if (!S.events.length) return;
   const t1 = Date.now() + 6e5, t0 = full ? Math.min(...S.events.map(e => +new Date(e.time))) - 36e5 : Date.now() - 4 * 36e5, step = 864e5, urls = [];
@@ -343,13 +380,20 @@ function drawAll(){ drawCur(); drawTabs(); drawCal(); drawTL(); tick(); }
 async function load(){
   const j = f => fetch(`data/${f}.json?t=${Date.now()}`).then(r => { if (!r.ok) throw 0; return r.json(); });
   const [c, r, n] = await Promise.allSettled([j('calendar'), j('rates'), j('news')]);
-  if (c.status === 'fulfilled') { S.events = c.value.events; drawAll(); loadActuals(true);
-    $('#foot').textContent = `Calendar updated ${c.value.updated ? ago(c.value.updated) : 'never'}. Schedule, impact, forecast and previous: Forex Factory weekly export. Actual results (▲ above, ▼ below forecast) and live prices: biquote, matched automatically and updated every 30 seconds and in real time. If a live source is down the page falls back to the schedule and ECB daily rates. Headlines: FXStreet and ForexLive. Not financial advice.`; }
+  if (c.status === 'fulfilled') {
+    const sig = c.value.events.length + '|' + (c.value.events[0]?.time || ''), fresh = sig !== load.sig; load.sig = sig;
+    S.events = c.value.events; if (fresh) { S.day = null; pruneAlerts(); } drawAll(); loadActuals(fresh);
+    const age = c.value.updated ? (Date.now() - new Date(c.value.updated)) / 60000 : Infinity;
+    $('#foot').innerHTML = `Calendar updated ${c.value.updated ? ago(c.value.updated) : 'never'}${age > 90 ? ' <span class="stale">(data may be out of date)</span>' : ''}. Schedule, impact, forecast and previous: Forex Factory weekly export. Actual results (▲ above, ▼ below forecast) and live prices: biquote, matched automatically. If a live source is down the page falls back to the schedule and ECB daily rates. Headlines: FXStreet and ForexLive. Not financial advice.`; }
   else $('#cal').innerHTML = '<div class="empty">Could not load data/calendar.json.</div>';
   if (r.status === 'fulfilled') drawRates(r.value);
   if (n.status === 'fulfilled') drawNews(n.value);
 }
-drawTL(); tick(); load(); setInterval(load, 120000); startLive(); setInterval(() => loadActuals(false), 30000);
+function pruneAlerts(){ const cut = Date.now() - 36e5; for (const k of [...S.alerts]) if (new Date(k.split('|')[0]) < cut) S.alerts.delete(k); store.set('alerts', JSON.stringify([...S.alerts])); }
+drawTL(); tick(); load(); startLive();
+setInterval(() => { if (!document.hidden) load(); }, 120000);
+setInterval(() => { if (!document.hidden) loadActuals(false); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); drawTL(); } });
 </script>
 </body>
 </html>

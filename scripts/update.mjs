@@ -3,10 +3,18 @@
 import { writeFile } from 'node:fs/promises';
 
 const H = { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; pipdesk/1.0)' } };
-const get = async (u, type = 'json') => {
-  const r = await fetch(u, H);
-  if (!r.ok) throw new Error(`${u} -> ${r.status}`);
-  return type === 'json' ? r.json() : r.text();
+// 20 s timeout and one retry, so a slow or flaky source cannot hang the job.
+const get = async (u, type = 'json', tries = 2) => {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(u, { ...H, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Error(`${u} -> ${r.status}`);
+      return type === 'json' ? await r.json() : await r.text();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise(res => setTimeout(res, 2000));
+    }
+  }
 };
 const save = (f, o) => writeFile(`data/${f}.json`, JSON.stringify({ updated: new Date().toISOString(), ...o }));
 
@@ -16,7 +24,7 @@ async function calendar() {
     'https://nfs.faireconomy.media/ff_calendar_nextweek.json', // only published late in the week
   ];
   const all = [];
-  for (const u of urls) { try { all.push(...await get(u)); } catch (e) { console.warn('calendar:', e.message); } }
+  for (const u of urls) { try { all.push(...await get(u, 'json', u.includes('nextweek') ? 1 : 2)); } catch (e) { console.warn('calendar:', e.message); } }
   if (!all.length) throw new Error('no calendar data');
   const events = all.map(e => ({
     title: e.title, currency: e.country, time: new Date(e.date).toISOString(),
