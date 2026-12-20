@@ -1,0 +1,31 @@
+name: Update history
+on:
+  schedule:
+    - cron: '30 4 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Days to read (first run: 120)'
+        default: '3'
+permissions:
+  contents: write
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/history.mjs
+        env:
+          HISTORY_DAYS: ${{ inputs.days || '3' }}
+      - run: |
+          git config user.name "pipdesk-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data
+          git diff --staged --quiet || (git commit -m "data: history" && git pull --rebase -q && git push)
